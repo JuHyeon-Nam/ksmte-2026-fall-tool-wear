@@ -1,0 +1,39 @@
+# Local environments and caches
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+.env
+.env.*
+
+# Local replay outputs and private full bundle
+/results/
+/local_bundle/
+/data/*
+!/data/demo_features.npz
+!/data/demo_reference.csv
+features672.npz
+split_and_runs.json
+SOURCE_MANIFEST.json
+
+# Research originals, raw measurements, photos, checkpoints and vendor snapshots
+*.wav
+*.WAV
+*.mp3
+*.m4a
+*.flac
+*.mp4
+*.mov
+*.pth
+*.pt
+*.ckpt
+*.joblib
+*.h5
+*.hdf5
+weights/
+snapshots/
+reference/
+vendor/
+third_party/
