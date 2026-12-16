@@ -32,6 +32,7 @@
   저장한 뒤 마스크.png를 다시 읽어 픽셀 수가 같은지 확인한다.
 - 붓 = 지름 d px 원(가운데 픽셀 기준, x²+y² ≤ r²+r, r=(d−1)/2). 끌면 r/2 px(최소 1 px) 간격으로 원을 찍어 빈틈 없음.
 """
+
 from __future__ import annotations
 
 import csv
@@ -45,7 +46,7 @@ import numpy as np
 
 APP_VERSION = "2026.11.18 (v2)"
 PAINT, ERASE, AUTO = 1, -1, 0
-BRUSH_DIAMETERS = (1, 3, 5, 9, 15, 25, 41)          # 붓 지름(px). 화면 단추와 같은 차례
+BRUSH_DIAMETERS = (1, 3, 5, 9, 15, 25, 41)  # 붓 지름(px). 화면 단추와 같은 차례
 UNDO_LIMIT = 300
 GRAY_RULE = "OpenCV BGR2GRAY = 0.299 R + 0.587 G + 0.114 B"
 
@@ -58,14 +59,14 @@ SCALE_PRESETS = [
 ]
 # 카메라 2.74 = FLIR Forge 5GigE(IMX537) 화소 2.74 µm ÷ Edmund 텔레센트릭 1.0배(2026-11-18 제원 확인).
 # 현미경 맞춤으로 잰 값(믿을 만한 공구 B) 2.727~2.734와 0.2~0.5% 차 — 눈금자 사진으로 확정 전. v1은 2.725.
-SIZE_DEFAULT_SCALE = {(2448, 2048): 2.74, (2048, 1536): 1.70}      # (가로, 세로) → µm/px
+SIZE_DEFAULT_SCALE = {(2448, 2048): 2.74, (2048, 1536): 1.70}  # (가로, 세로) → µm/px
 
 # 현미경(Keyence) µm/px는 사진 크기가 아니라 배율(줌)마다 다름 — 사진 오른쪽 아래 파란 눈금자(글자 늘 "1000.00µm")로 잼.
 # 눈금자 양끝 세로 눈금의 '가운데' 사이 = 1000 µm(선 전체 길이는 눈금 두께만큼 약 6 px 더 김).
 # 확인(2026-11-19): 실험용 드릴 589.0~589.5 px → 1.697(CSV 1 px = 2.89 µm² → 1.70과 0.2%),
 #                   <REFERENCE_SAMPLE> 260208·260211 329.5 px → 3.035, 260211 BUE·75는 배율이 또 다름.
 SCALE_BAR_UM = 1000.0
-KNOWN_MIC_SCALES = {            # 눈금자 값이 0.5% 안이면 이 값을 씀(JPEG라 눈금 위치가 ±0.5 px 흔들림)
+KNOWN_MIC_SCALES = {  # 눈금자 값이 0.5% 안이면 이 값을 씀(JPEG라 눈금 위치가 ±0.5 px 흔들림)
     1.70: "실험용 드릴 배율, 키엔스 CSV로 확인된 값",
     3.035: "<REFERENCE_SAMPLE> 2월 배율, 260208·260211 사진 51장 눈금자 중앙값",
 }
@@ -76,7 +77,7 @@ def keyence_scale_bar(img: np.ndarray) -> tuple[float, float] | None:
     if img.ndim != 3 or img.shape[2] < 3:
         return None
     h = img.shape[0]
-    sub = img[int(h * 0.8):, :, :3].astype(np.int16)
+    sub = img[int(h * 0.8) :, :, :3].astype(np.int16)
     b, g, r = sub[..., 0], sub[..., 1], sub[..., 2]
     blue = (b > 120) & (b - r > 60) & (b - g > 60)
     best = (0, 0, 0, 0)
@@ -88,8 +89,8 @@ def keyence_scale_bar(img: np.ndarray) -> tuple[float, float] | None:
     n, yb, xa, xb = best
     if n < 60:
         return None
-    col = blue[max(0, yb - 20):yb + 21, xa:xb + 1].sum(0)
-    idx = np.flatnonzero(col >= np.median(col) + 3)             # 세로 눈금(선보다 위아래로 김)
+    col = blue[max(0, yb - 20) : yb + 21, xa : xb + 1].sum(0)
+    idx = np.flatnonzero(col >= np.median(col) + 3)  # 세로 눈금(선보다 위아래로 김)
     if len(idx) == 0:
         return None
     groups = np.split(idx, np.flatnonzero(np.diff(idx) > 1) + 1)
@@ -109,7 +110,10 @@ def scale_for(img: np.ndarray, current: float) -> tuple[float, str]:
         um, span = sb
         for k, why in KNOWN_MIC_SCALES.items():
             if abs(um / k - 1) < 0.005:
-                return k, f"현미경 눈금자 1000 µm = {span:.1f} px → {um:.3f} ≈ {k:g} µm/px({why})"
+                return (
+                    k,
+                    f"현미경 눈금자 1000 µm = {span:.1f} px → {um:.3f} ≈ {k:g} µm/px({why})",
+                )
         return round(um, 3), f"현미경 눈금자 1000 µm = {span:.1f} px → {um:.3f} µm/px"
     h, w = img.shape[:2]
     v = SIZE_DEFAULT_SCALE.get((int(w), int(h)))
@@ -163,7 +167,7 @@ _DISKS: dict[int, np.ndarray] = {}
 def disk(r: int) -> np.ndarray:
     """붓 원: 가운데 픽셀에서 x²+y² ≤ r²+r (r=0 → 1 px, r=1 → 3×3)."""
     if r not in _DISKS:
-        yy, xx = np.ogrid[-r:r + 1, -r:r + 1]
+        yy, xx = np.ogrid[-r : r + 1, -r : r + 1]
         _DISKS[r] = (xx * xx + yy * yy) <= r * r + r
     return _DISKS[r]
 
@@ -190,18 +194,22 @@ def fill_holes(m: np.ndarray) -> np.ndarray:
     return m | (pad[1:-1, 1:-1] == 1)
 
 
-SUGGEST_PCT = 40.0        # 사진 한 장일 때 처음 문턱 비율(%) [제안] — 분석_20261118(11-17 33장, 맞춤 없이 상자만 = 39~42%)
-SESSION_PCT = 32.0        # 여러 자세(맞춤 + 배경 빼기 + 치즐 둘레 + 투표)일 때 [제안] — 4묶음 현미경 대비 0.91~1.04
-CORRIDOR_UM = 44.0        # 치즐 선 둘레 폭(±µm) — 2.74 µm/px에서 16 px
-TOUCH_UM = 11.0           # 조각이 이만큼(±µm) 치즐 선 가까이에 닿아야 남김 — 4 px
-VOTE_FRAC = 0.40          # 대표 칠 = 자세의 40% 이상이 칠한 칸
-RIDGE_PCT = 50.0          # 띠 밝기 규칙: 그 자리 띠 밝기의 몇 %부터 칠할지 [제안] — 날 아래쪽 5 px와 함께(분석_20261118 14절)
-RIDGE_GATE = 0.20         # 띠 밝기 규칙: 박스 밝기 범위의 이만큼은 넘어야(어두운 곳 잡티 막기)
+SUGGEST_PCT = 40.0  # 사진 한 장일 때 처음 문턱 비율(%) [제안] — 분석_20261118(11-17 33장, 맞춤 없이 상자만 = 39~42%)
+SESSION_PCT = 32.0  # 여러 자세(맞춤 + 배경 빼기 + 치즐 둘레 + 투표)일 때 [제안] — 4묶음 현미경 대비 0.91~1.04
+CORRIDOR_UM = 44.0  # 치즐 선 둘레 폭(±µm) — 2.74 µm/px에서 16 px
+TOUCH_UM = 11.0  # 조각이 이만큼(±µm) 치즐 선 가까이에 닿아야 남김 — 4 px
+VOTE_FRAC = 0.40  # 대표 칠 = 자세의 40% 이상이 칠한 칸
+RIDGE_PCT = 50.0  # 띠 밝기 규칙: 그 자리 띠 밝기의 몇 %부터 칠할지 [제안] — 날 아래쪽 5 px와 함께(분석_20261118 14절)
+RIDGE_GATE = 0.20  # 띠 밝기 규칙: 박스 밝기 범위의 이만큼은 넘어야(어두운 곳 잡티 막기)
 RIDGE_CORRIDOR_UM = 33.0  # 띠 밝기 규칙: 치즐 선 위쪽 33 µm(2.74 µm/px에서 12 px)
-RIDGE_FACE_UM = 13.7      # 날 아래쪽(공구 면 쪽, 180° 대칭으로 접은 +쪽)은 13.7 µm(2.74 µm/px에서 5 px)까지만 — 더 칠하던 곳의 80~90%가 여기
-RIDGE_NEAR_PX = 6         # 띠 밝기를 찾는 폭(선 ±px)
-RIDGE_BLUR = 0.5          # 살짝 흐림(σ px)
-BG_K, BG_ADD, BG_FRAC = 2.0, 10.0, 0.5   # 배경 빼기: 조각의 절반 넘는 칸이 중앙값 영상 × 2 + 10보다 밝으면 뺌(1.5~3배로 바꿔도 결과 거의 같음)
+RIDGE_FACE_UM = 13.7  # 날 아래쪽(공구 면 쪽, 180° 대칭으로 접은 +쪽)은 13.7 µm(2.74 µm/px에서 5 px)까지만 — 더 칠하던 곳의 80~90%가 여기
+RIDGE_NEAR_PX = 6  # 띠 밝기를 찾는 폭(선 ±px)
+RIDGE_BLUR = 0.5  # 살짝 흐림(σ px)
+BG_K, BG_ADD, BG_FRAC = (
+    2.0,
+    10.0,
+    0.5,
+)  # 배경 빼기: 조각의 절반 넘는 칸이 중앙값 영상 × 2 + 10보다 밝으면 뺌(1.5~3배로 바꿔도 결과 거의 같음)
 
 
 def _valid_values(gray_box: np.ndarray, valid_box: np.ndarray | None) -> np.ndarray:
@@ -211,14 +219,18 @@ def _valid_values(gray_box: np.ndarray, valid_box: np.ndarray | None) -> np.ndar
     return g if g.size else np.zeros(1, np.uint8)
 
 
-def box_levels(gray_box: np.ndarray, valid_box: np.ndarray | None = None) -> tuple[float, float]:
+def box_levels(
+    gray_box: np.ndarray, valid_box: np.ndarray | None = None
+) -> tuple[float, float]:
     """(보통 밝기 = 박스 안 흑백 중앙값, 가장 밝은 곳 = 상위 0.1% 밝기). 픽셀 하나가 튀어도 흔들리지 않게 상위 0.1%를 씀.
     valid_box = 사진 안 칸(맞춰 돌린 화면의 빈 귀퉁이 빼기)."""
     g = _valid_values(gray_box, valid_box)
     return float(np.median(g)), float(np.percentile(g, 99.9))
 
 
-def threshold_from_percent(gray_box: np.ndarray, pct: float, valid_box: np.ndarray | None = None) -> tuple[int, float, float]:
+def threshold_from_percent(
+    gray_box: np.ndarray, pct: float, valid_box: np.ndarray | None = None
+) -> tuple[int, float, float]:
     """문턱 = 중앙값 + pct% × (가장 밝은 곳 − 중앙값), 0~255 밝기로 반올림, 1~255로 자름. → (문턱, 중앙값, 가장 밝은 곳)"""
     f, p = box_levels(gray_box, valid_box)
     return int(max(1, min(255, round(f + pct / 100.0 * (p - f))))), f, p
@@ -247,8 +259,14 @@ def corridor_keep(m: np.ndarray, dist: np.ndarray, corridor: float, touch: float
     return keep[lab]
 
 
-def ridge_line(g: np.ndarray, dist: np.ndarray, along: np.ndarray, valid: np.ndarray | None = None,
-               near: float = RIDGE_NEAR_PX, smooth: float = 3.0) -> np.ndarray:
+def ridge_line(
+    g: np.ndarray,
+    dist: np.ndarray,
+    along: np.ndarray,
+    valid: np.ndarray | None = None,
+    near: float = RIDGE_NEAR_PX,
+    smooth: float = 3.0,
+) -> np.ndarray:
     """칸마다 '그 자리 띠 밝기': 치즐 선 위치(along, 1 px 칸)마다 선 ±near 안 가장 밝은 값 → 선 따라 중앙값 5칸 + σ smooth 다듬기."""
     sb = np.round(along).astype(np.int32)
     lo, hi = int(sb.min()), int(sb.max())
@@ -265,7 +283,9 @@ def ridge_line(g: np.ndarray, dist: np.ndarray, along: np.ndarray, valid: np.nda
     k = 5
     pad = np.pad(tmp, k // 2, mode="edge")
     med = np.median(np.lib.stride_tricks.sliding_window_view(pad, k), axis=1).astype(np.float32)
-    r = cv2.GaussianBlur(med.reshape(1, -1), (0, 0), sigmaX=smooth, sigmaY=0.01, borderType=cv2.BORDER_REPLICATE).ravel()
+    r = cv2.GaussianBlur(
+        med.reshape(1, -1), (0, 0), sigmaX=smooth, sigmaY=0.01, borderType=cv2.BORDER_REPLICATE
+    ).ravel()
     return r[np.clip(sb - lo, 0, len(r) - 1)]
 
 
@@ -275,9 +295,20 @@ def folded_side(dist: np.ndarray, along: np.ndarray, signed: np.ndarray) -> np.n
     return np.where(along >= 0, signed, -signed).astype(np.float32)
 
 
-def ridge_rule_mask(g: np.ndarray, dist: np.ndarray, along: np.ndarray, pct: float, gate: float, corridor: float, touch: float,
-                    valid: np.ndarray | None = None, blur: float = RIDGE_BLUR, near: float = RIDGE_NEAR_PX,
-                    side: np.ndarray | None = None, face: float | None = None):
+def ridge_rule_mask(
+    g: np.ndarray,
+    dist: np.ndarray,
+    along: np.ndarray,
+    pct: float,
+    gate: float,
+    corridor: float,
+    touch: float,
+    valid: np.ndarray | None = None,
+    blur: float = RIDGE_BLUR,
+    near: float = RIDGE_NEAR_PX,
+    side: np.ndarray | None = None,
+    face: float | None = None,
+):
     """띠 밝기 규칙(박스 크기 배열) → (칠, 바탕, 박스 상위 0.1%, 그 자리 띠 밝기).
     side = 접은 거리(folded_side), face = +쪽(날 아래 공구 면)은 이만큼(px)까지만. 없으면 양쪽 ±corridor."""
     g = g.astype(np.float32)
@@ -287,15 +318,32 @@ def ridge_rule_mask(g: np.ndarray, dist: np.ndarray, along: np.ndarray, pct: flo
     vals = vals if vals.size else np.zeros(1, np.float32)
     f, pk = float(np.median(vals)), float(np.percentile(vals, 99.9))
     rl = ridge_line(g, dist, along, valid, near)
-    band = (dist <= corridor) if side is None or face is None else ((side <= face + 1e-6) & (side >= -corridor))
+    band = (
+        (dist <= corridor)
+        if side is None or face is None
+        else ((side <= face + 1e-6) & (side >= -corridor))
+    )
     m = band & (g >= f + gate * (pk - f)) & (g >= f + pct / 100.0 * (rl - f))
     if valid is not None:
         m &= valid
-    return corridor_keep(m, dist, corridor if side is None or face is None else max(corridor, face), touch), f, pk, rl
+    return (
+        corridor_keep(
+            m, dist, corridor if side is None or face is None else max(corridor, face), touch
+        ),
+        f,
+        pk,
+        rl,
+    )
 
 
-def remove_background_blobs(g: np.ndarray, consensus: np.ndarray, m: np.ndarray,
-                            k: float = BG_K, add: float = BG_ADD, frac: float = BG_FRAC) -> np.ndarray:
+def remove_background_blobs(
+    g: np.ndarray,
+    consensus: np.ndarray,
+    m: np.ndarray,
+    k: float = BG_K,
+    add: float = BG_ADD,
+    frac: float = BG_FRAC,
+) -> np.ndarray:
     """자동 칠 m의 8방향 조각 중, 칸의 frac 넘게 '중앙값 영상 × k + add'보다 밝은 조각을 뺌 → 남은 칠(bool).
     g = 이 자세 박스 밝기, consensus = 맞춘 모든 자세의 칸별 중앙값(같은 크기)."""
     if not m.any():
@@ -318,25 +366,41 @@ class PaintDoc:
         self.h, self.w = self.gray.shape
         self.path = str(path)
         self.um_per_px = float(um_per_px)
-        self.box: tuple[int, int, int, int] | None = None     # (x0, y0, x1, y1), 끝 미포함
-        self.percent: float | None = SUGGEST_PCT            # 문턱 비율(%) — 박스마다 문턱을 다시 계산. None = 아래 문턱 숫자를 그대로
-        self.threshold = 200                                # 지금 쓰는 문턱(밝기 ≥). percent가 있으면 박스에서 계산한 값
-        self.levels: tuple[float, float] | None = None      # 지금 박스의 (중앙값, 가장 밝은 곳)
+        self.box: tuple[int, int, int, int] | None = None  # (x0, y0, x1, y1), 끝 미포함
+        self.percent: float | None = (
+            SUGGEST_PCT  # 문턱 비율(%) — 박스마다 문턱을 다시 계산. None = 아래 문턱 숫자를 그대로
+        )
+        self.threshold = 200  # 지금 쓰는 문턱(밝기 ≥). percent가 있으면 박스에서 계산한 값
+        self.levels: tuple[float, float] | None = None  # 지금 박스의 (중앙값, 가장 밝은 곳)
         self.min_piece = 0
         self.fill_holes = False
-        self.valid: np.ndarray | None = None                # 사진 안 칸(사진 크기 bool). None = 모두
-        self.consensus: np.ndarray | None = None            # 배경 빼기용 '모든 자세 중앙값' 박스 영상(박스 크기)
+        self.valid: np.ndarray | None = None  # 사진 안 칸(사진 크기 bool). None = 모두
+        self.consensus: np.ndarray | None = (
+            None  # 배경 빼기용 '모든 자세 중앙값' 박스 영상(박스 크기)
+        )
         self.bg_remove = False
-        self.chisel_dist: np.ndarray | None = None          # 박스 칸마다 치즐 선까지 거리(px, 박스 크기)
-        self.corridor_px: float | None = None               # 치즐 둘레 폭(±px). None = 끔
+        self.chisel_dist: np.ndarray | None = (
+            None  # 박스 칸마다 치즐 선까지 거리(px, 박스 크기)
+        )
+        self.corridor_px: float | None = None  # 치즐 둘레 폭(±px). None = 끔
         self.touch_px = 4.0
-        self.fixed_auto: np.ndarray | None = None           # 대표 칠: 자세 투표로 정한 자동 칠(박스 크기). 있으면 문턱 대신 이것
-        self.chisel_along: np.ndarray | None = None         # 박스 칸마다 치즐 선 위 위치(px, 박스 크기) — 띠 밝기 규칙
-        self.chisel_side: np.ndarray | None = None          # 박스 칸마다 접은 거리(folded_side, + = 날 아래 공구 면 쪽)
-        self.face_px: float | None = None                   # 날 아래쪽 폭(px). None = 위아래 같은 폭
-        self.ridge_pct: float | None = None                 # 띠 밝기 규칙(%) — 있으면(그리고 치즐 선을 알면) 이 규칙
+        self.fixed_auto: np.ndarray | None = (
+            None  # 대표 칠: 자세 투표로 정한 자동 칠(박스 크기). 있으면 문턱 대신 이것
+        )
+        self.chisel_along: np.ndarray | None = (
+            None  # 박스 칸마다 치즐 선 위 위치(px, 박스 크기) — 띠 밝기 규칙
+        )
+        self.chisel_side: np.ndarray | None = (
+            None  # 박스 칸마다 접은 거리(folded_side, + = 날 아래 공구 면 쪽)
+        )
+        self.face_px: float | None = None  # 날 아래쪽 폭(px). None = 위아래 같은 폭
+        self.ridge_pct: float | None = (
+            None  # 띠 밝기 규칙(%) — 있으면(그리고 치즐 선을 알면) 이 규칙
+        )
         self.ridge_gate = RIDGE_GATE
-        self.ridge_range: tuple[float, float] | None = None  # 지금 박스의 띠 밝기 범위(글로 보여 줌)
+        self.ridge_range: tuple[float, float] | None = (
+            None  # 지금 박스의 띠 밝기 범위(글로 보여 줌)
+        )
         self.override = np.zeros((self.h, self.w), np.int8)
         self._auto: np.ndarray | None = None
         self._removed: np.ndarray | None = None
@@ -369,7 +433,9 @@ class PaintDoc:
         self.override[y0:y1, x0:x1] = inside
         self.box = new
         self._auto = None
-        self._push({"kind": "box", "old": (old_box, old_ov), "new": (new, self.override.copy())})
+        self._push(
+            {"kind": "box", "old": (old_box, old_ov), "new": (new, self.override.copy())}
+        )
         return True
 
     def box_slices(self):
@@ -377,12 +443,14 @@ class PaintDoc:
         return slice(y0, y1), slice(x0, x1)
 
     # ------------------------------------------------------------------ 자동 칠
-    def set_auto(self, threshold=None, min_piece=None, fill_holes=None, percent=None, bg_remove=None) -> None:
+    def set_auto(
+        self, threshold=None, min_piece=None, fill_holes=None, percent=None, bg_remove=None
+    ) -> None:
         """threshold = 문턱 숫자를 그대로 씀(percent 끔), percent = 비율(%)로 박스마다 문턱 계산."""
         if bg_remove is not None:
             self.bg_remove = bool(bg_remove)
         if threshold is not None:
-            self.threshold = int(max(0, min(256, threshold)))      # 256 = 아무것도 안 칠함
+            self.threshold = int(max(0, min(256, threshold)))  # 256 = 아무것도 안 칠함
             self.percent = None
         if percent is not None:
             self.percent = float(max(0.0, min(100.0, percent)))
@@ -406,30 +474,63 @@ class PaintDoc:
                 self.levels = (f, p)
             else:
                 self.levels = box_levels(g, vb)
-            if self.fixed_auto is not None and self.fixed_auto.shape == g.shape:   # 대표 칠(자세 투표)
+            if (
+                self.fixed_auto is not None and self.fixed_auto.shape == g.shape
+            ):  # 대표 칠(자세 투표)
                 m = self.fixed_auto.copy()
                 self._removed = None
-            elif (self.ridge_pct is not None and self.chisel_dist is not None and self.chisel_along is not None
-                  and self.chisel_dist.shape == g.shape):
+            elif (
+                self.ridge_pct is not None
+                and self.chisel_dist is not None
+                and self.chisel_along is not None
+                and self.chisel_dist.shape == g.shape
+            ):
                 cor = self.corridor_px if self.corridor_px is not None else 1e9
-                side = self.chisel_side if (self.chisel_side is not None and self.chisel_side.shape == g.shape
-                                            and self.corridor_px is not None) else None
-                m, f, pk, rl = ridge_rule_mask(g, self.chisel_dist, self.chisel_along, self.ridge_pct, self.ridge_gate, cor,
-                                               self.touch_px, vb, side=side, face=self.face_px if side is not None else None)
+                side = (
+                    self.chisel_side
+                    if (
+                        self.chisel_side is not None
+                        and self.chisel_side.shape == g.shape
+                        and self.corridor_px is not None
+                    )
+                    else None
+                )
+                m, f, pk, rl = ridge_rule_mask(
+                    g,
+                    self.chisel_dist,
+                    self.chisel_along,
+                    self.ridge_pct,
+                    self.ridge_gate,
+                    cor,
+                    self.touch_px,
+                    vb,
+                    side=side,
+                    face=self.face_px if side is not None else None,
+                )
                 self.levels = (f, pk)
                 self.threshold = int(round(f + self.ridge_gate * (pk - f)))
                 sel = self.chisel_dist <= RIDGE_NEAR_PX
-                self.ridge_range = (float(rl[sel].min()), float(rl[sel].max())) if sel.any() else None
+                self.ridge_range = (
+                    (float(rl[sel].min()), float(rl[sel].max())) if sel.any() else None
+                )
                 self._removed = None
             else:
                 m0 = g >= self.threshold
                 if vb is not None:
                     m0 &= vb
                 m = m0
-                if self.bg_remove and self.consensus is not None and self.consensus.shape == g.shape:
+                if (
+                    self.bg_remove
+                    and self.consensus is not None
+                    and self.consensus.shape == g.shape
+                ):
                     m = remove_background_blobs(g, self.consensus, m)
                 self._removed = m0 & ~m
-                if self.corridor_px is not None and self.chisel_dist is not None and self.chisel_dist.shape == g.shape:
+                if (
+                    self.corridor_px is not None
+                    and self.chisel_dist is not None
+                    and self.chisel_dist.shape == g.shape
+                ):
                     m = corridor_keep(m, self.chisel_dist, self.corridor_px, self.touch_px)
             m = remove_small(m, self.min_piece)
             if self.fill_holes:
@@ -470,7 +571,7 @@ class PaintDoc:
         """사진 좌표 사각형(박스 안) 부분의 최종 칠(화면을 조금만 다시 그릴 때)."""
         x0, y0, x1, y1 = rect
         bx0, by0 = self.box[0], self.box[1]
-        a = self.auto_mask()[y0 - by0:y1 - by0, x0 - bx0:x1 - bx0]
+        a = self.auto_mask()[y0 - by0 : y1 - by0, x0 - bx0 : x1 - bx0]
         ov = self.override[y0:y1, x0:x1]
         return (a & (ov != ERASE)) | (ov == PAINT)
 
@@ -497,7 +598,9 @@ class PaintDoc:
             return 0, 0
         ys, xs = self.box_slices()
         ov = self.override[ys, xs]
-        return int(np.count_nonzero((ov == PAINT) & ~a)), int(np.count_nonzero((ov == ERASE) & a))
+        return int(np.count_nonzero((ov == PAINT) & ~a)), int(
+            np.count_nonzero((ov == ERASE) & a)
+        )
 
     # ------------------------------------------------------------------ 붓
     def begin_stroke(self) -> bool:
@@ -529,13 +632,26 @@ class PaintDoc:
             x1, y1 = min(cx + r + 1, bx1), min(cy + r + 1, by1)
             if x0 >= x1 or y0 >= y1:
                 continue
-            sub = d[y0 - sy0:y1 - sy0, x0 - sx0:x1 - sx0]
+            sub = d[y0 - sy0 : y1 - sy0, x0 - sx0 : x1 - sx0]
             region = self.override[y0:y1, x0:x1]
             region[sub] = value
-            rect = (x0, y0, x1, y1) if rect is None else (min(rect[0], x0), min(rect[1], y0), max(rect[2], x1), max(rect[3], y1))
+            rect = (
+                (x0, y0, x1, y1)
+                if rect is None
+                else (min(rect[0], x0), min(rect[1], y0), max(rect[2], x1), max(rect[3], y1))
+            )
         if rect is not None:
             s = self._stroke["rect"]
-            self._stroke["rect"] = rect if s is None else (min(s[0], rect[0]), min(s[1], rect[1]), max(s[2], rect[2]), max(s[3], rect[3]))
+            self._stroke["rect"] = (
+                rect
+                if s is None
+                else (
+                    min(s[0], rect[0]),
+                    min(s[1], rect[1]),
+                    max(s[2], rect[2]),
+                    max(s[3], rect[3]),
+                )
+            )
         return rect
 
     def end_stroke(self) -> bool:
@@ -545,7 +661,7 @@ class PaintDoc:
             return False
         x0, y0, x1, y1 = s["rect"]
         bx0, by0 = self.box[0], self.box[1]
-        old = s["before"][y0 - by0:y1 - by0, x0 - bx0:x1 - bx0].copy()
+        old = s["before"][y0 - by0 : y1 - by0, x0 - bx0 : x1 - bx0].copy()
         new = self.override[y0:y1, x0:x1].copy()
         if np.array_equal(old, new):
             return False
@@ -562,7 +678,14 @@ class PaintDoc:
             return False
         self.override[ys, xs] = AUTO
         x0, y0, x1, y1 = self.box
-        self._push({"kind": "patch", "rect": (x0, y0, x1, y1), "old": old, "new": self.override[ys, xs].copy()})
+        self._push(
+            {
+                "kind": "patch",
+                "rect": (x0, y0, x1, y1),
+                "old": old,
+                "new": self.override[ys, xs].copy(),
+            }
+        )
         return True
 
     def erase_all(self) -> bool:
@@ -575,7 +698,14 @@ class PaintDoc:
             return False
         self.override[ys, xs] = ERASE
         x0, y0, x1, y1 = self.box
-        self._push({"kind": "patch", "rect": (x0, y0, x1, y1), "old": old, "new": self.override[ys, xs].copy()})
+        self._push(
+            {
+                "kind": "patch",
+                "rect": (x0, y0, x1, y1),
+                "old": old,
+                "new": self.override[ys, xs].copy(),
+            }
+        )
         return True
 
     # ------------------------------------------------------------------ 되돌리기
@@ -621,8 +751,15 @@ class PaintDoc:
     def overlay_crop(self, margin: int = 40) -> np.ndarray:
         """보고용 그림: 박스 둘레 margin px까지 자른 원본 + 칠(빨강 55%) + 박스 선(하늘색) + 면적 글(영문)."""
         x0, y0, x1, y1 = self.box
-        X0, Y0, X1, Y1 = max(0, x0 - margin), max(0, y0 - margin), min(self.w, x1 + margin), min(self.h, y1 + margin)
-        img = self.image if self.image.ndim == 3 else cv2.cvtColor(self.image, cv2.COLOR_GRAY2BGR)
+        X0, Y0, X1, Y1 = (
+            max(0, x0 - margin),
+            max(0, y0 - margin),
+            min(self.w, x1 + margin),
+            min(self.h, y1 + margin),
+        )
+        img = (
+            self.image if self.image.ndim == 3 else cv2.cvtColor(self.image, cv2.COLOR_GRAY2BGR)
+        )
         crop = img[Y0:Y1, X0:X1].astype(np.float32)
         m = self.full_mask()[Y0:Y1, X0:X1]
         crop[m] = crop[m] * 0.45 + np.array([40, 40, 255], np.float32) * 0.55
@@ -631,7 +768,9 @@ class PaintDoc:
         px = self.pixel_count()
         txt = f"{self.area_um2(px):,.0f} um^2  ({px:,} px x {self.um_per_px:g}^2 um^2)"
         cv2.putText(out, txt, (6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 0, 0), 3, cv2.LINE_AA)
-        cv2.putText(out, txt, (6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1, cv2.LINE_AA)
+        cv2.putText(
+            out, txt, (6, 22), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 1, cv2.LINE_AA
+        )
         return out
 
     def info(self) -> dict:
@@ -654,8 +793,12 @@ class PaintDoc:
             "배경으로 뺀 px": self.removed_count(),
             "치즐 둘레만(±px)": None if self.chisel_dist is None else self.corridor_px,
             "띠 밝기 규칙(%)": self.ridge_pct if self.chisel_along is not None else None,
-            "날 아래쪽(공구 면) 폭(px)": self.face_px if (self.chisel_side is not None and self.corridor_px is not None) else None,
-            "띠 밝기 규칙 박스 하한(%)": None if self.ridge_pct is None else self.ridge_gate * 100,
+            "날 아래쪽(공구 면) 폭(px)": self.face_px
+            if (self.chisel_side is not None and self.corridor_px is not None)
+            else None,
+            "띠 밝기 규칙 박스 하한(%)": None
+            if self.ridge_pct is None
+            else self.ridge_gate * 100,
             "대표 칠(자세 투표)": self.fixed_auto is not None,
             "µm/px": self.um_per_px,
             "픽셀 수": px,
@@ -689,7 +832,9 @@ class PaintDoc:
         back = read_image(d / "마스크.png")
         if int(np.count_nonzero(back > 127)) != info["픽셀 수"]:
             raise OSError("저장한 마스크의 픽셀 수가 화면과 다릅니다. 다시 저장하세요.")
-        (d / "결과.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
+        (d / "결과.json").write_text(
+            json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
         if not log:
             return d
         log = out_root / "면적기록.csv"
@@ -697,13 +842,45 @@ class PaintDoc:
         with open(log, "a", newline="", encoding="utf-8-sig") as f:
             w = csv.writer(f)
             if new:
-                w.writerow(["저장 시각", "사진 파일", "사진 폴더", "면적(µm²)", "면적(mm²)", "픽셀 수", "µm/px", "문턱 비율(%)", "문턱(밝기 ≥)",
-                            "작은 조각 빼기(px)", "구멍 채우기", "박스(x0 y0 x1 y1)", "손으로 더 칠한 px", "손으로 지운 px", "결과 폴더"])
+                w.writerow(
+                    [
+                        "저장 시각",
+                        "사진 파일",
+                        "사진 폴더",
+                        "면적(µm²)",
+                        "면적(mm²)",
+                        "픽셀 수",
+                        "µm/px",
+                        "문턱 비율(%)",
+                        "문턱(밝기 ≥)",
+                        "작은 조각 빼기(px)",
+                        "구멍 채우기",
+                        "박스(x0 y0 x1 y1)",
+                        "손으로 더 칠한 px",
+                        "손으로 지운 px",
+                        "결과 폴더",
+                    ]
+                )
             p = Path(self.path)
-            w.writerow([info["저장 시각"], p.name, str(p.parent), f"{info['면적(µm²)']:.3f}", f"{info['면적(mm²)']:.6f}", info["픽셀 수"],
-                        f"{self.um_per_px:g}", "" if self.percent is None else f"{self.percent:g}", self.threshold,
-                        self.min_piece, self.fill_holes, " ".join(map(str, self.box)),
-                        info["손으로 더 칠한 px"], info["손으로 지운 px"], d.name])
+            w.writerow(
+                [
+                    info["저장 시각"],
+                    p.name,
+                    str(p.parent),
+                    f"{info['면적(µm²)']:.3f}",
+                    f"{info['면적(mm²)']:.6f}",
+                    info["픽셀 수"],
+                    f"{self.um_per_px:g}",
+                    "" if self.percent is None else f"{self.percent:g}",
+                    self.threshold,
+                    self.min_piece,
+                    self.fill_holes,
+                    " ".join(map(str, self.box)),
+                    info["손으로 더 칠한 px"],
+                    info["손으로 지운 px"],
+                    d.name,
+                ]
+            )
         return d
 
     @classmethod
@@ -720,9 +897,17 @@ class PaintDoc:
         doc.box = tuple(int(v) for v in info["박스(x0, y0, x1, y1; 끝 미포함)"])
         pct = info.get("문턱 비율(%)")
         if pct is None:
-            doc.set_auto(threshold=info["문턱(밝기 ≥)"], min_piece=info["작은 조각 빼기(px 미만)"], fill_holes=info["구멍 채우기"])
+            doc.set_auto(
+                threshold=info["문턱(밝기 ≥)"],
+                min_piece=info["작은 조각 빼기(px 미만)"],
+                fill_holes=info["구멍 채우기"],
+            )
         else:
-            doc.set_auto(percent=pct, min_piece=info["작은 조각 빼기(px 미만)"], fill_holes=info["구멍 채우기"])
+            doc.set_auto(
+                percent=pct,
+                min_piece=info["작은 조각 빼기(px 미만)"],
+                fill_holes=info["구멍 채우기"],
+            )
         ov = read_image(result_dir / "손칠.png")
         doc.override[ov > 191] = PAINT
         doc.override[(ov > 63) & (ov <= 191)] = ERASE
