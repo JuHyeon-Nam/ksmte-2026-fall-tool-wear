@@ -1,0 +1,23 @@
+Historical development source — reference only
+
+These four source snapshots explain how the archived development work operated.
+They are not entry points for the small runnable inference demo. They depend on
+historical local data, directory layouts, extra packages, and modules not bundled
+here. Do not run train_candidate.py or extract_fullband.py as reproduction steps:
+they perform training or raw feature extraction and write historical outputs.
+No training or raw-data extraction was executed while creating this repository.
+
+train_candidate.py: archived added-head training and CAL-based candidate/blend
+selection; includes explicit same159 reused-test limitation.
+extract_fullband.py: archived sound-feature extraction (34/48 mel banks), dependent
+on load_audio/native_flac/audio_frontend and original raw recordings.
+paint_core.py: image-mask and pixel-area calculation core (requires OpenCV).
+boundary_engine.py: TRAIN-only common area-ordered acoustic/vision stage discovery.
+
+The standalone demo requires only requirements.txt (NumPy/SciPy). Extra historical
+training/extraction/image dependencies are intentionally not installed by it.
+Numeric inference sources are in scripts/ and numeric parameters in models/.
+Private absolute user path prefixes, if any, are replaced with
+<LOCAL_ARTIFACT_ROOT>. An informal person's name in the image-scale reference labels
+was replaced with <REFERENCE_SAMPLE>; numeric values and calculations are unchanged.
+No project license was invented or third-party vendor source copied.
