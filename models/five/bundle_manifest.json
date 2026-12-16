@@ -1,0 +1,55 @@
+{
+  "format_version": 1,
+  "bundle_sha256": "9e0a0ca6caec2f087d618defa7f28511c0f21791ec7d3fd6610b22b9ddada664",
+  "branch_names": [
+    "listener_contrast",
+    "shared_timing_consistency",
+    "exterior_half_correction",
+    "trajectory_ordinal",
+    "raw_ordinal"
+  ],
+  "profiles": {
+    "random": {
+      "original_scope": "within_trial_stratified_random224",
+      "method": "boundary_specific_weights"
+    }
+  },
+  "feature_shapes": {
+    "canonical_manual": [
+      624
+    ],
+    "canonical_dymn": [
+      3072
+    ],
+    "late_echo": [
+      29184
+    ],
+    "listener_logmel_contrast": [
+      312
+    ],
+    "listener_dymn_contrast": [
+      1536
+    ],
+    "exterior_and_episode_logmel": [
+      2,
+      272
+    ],
+    "shared_manual_views": [
+      3,
+      624
+    ],
+    "shared_dymn_views": [
+      3,
+      3072
+    ],
+    "trajectory": [
+      224
+    ]
+  },
+  "source_base_model_hash": "4570208acc8efff094e8db4d840e34cddd484c9af52d8a80e2558e34ad493cc8",
+  "source_second_checkpoint_sha256": "a7095be1d3ba2f8fb41be14362f5a0c28a8367f196a857a7e85dc9b3f16bed5e",
+  "source_selection_hash": "e70309c6941a73faebe3ce2b0e355315f7bc2b07e7070214f54d9a97ced5154d",
+  "unchanged_fronts_and_pooling_max_abs_difference": 0.0,
+  "supervised_variant": "area_linear_prior",
+  "content": "Busan same-session field study. Multi-view feature input, source-only area-interpolated stage transition training, 392 FIT, 56 CAL, 224 held. Numeric inference uses original predict_hole.py; include_branches returns the five acoustic probabilities."
+}
