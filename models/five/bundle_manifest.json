@@ -51,5 +51,5 @@
   "source_selection_hash": "e70309c6941a73faebe3ce2b0e355315f7bc2b07e7070214f54d9a97ced5154d",
   "unchanged_fronts_and_pooling_max_abs_difference": 0.0,
   "supervised_variant": "area_linear_prior",
-  "content": "Busan same-session field study. Multi-view feature input, source-only area-interpolated stage transition training, 392 FIT, 56 CAL, 224 held. Numeric inference uses original predict_hole.py; include_branches returns the five acoustic probabilities."
+  "content": "Five-branch base committee for a within-run evaluation of two tools. 392 development, 56 validation and 224 test holes. See scripts/predict_current.py for the six-path model."
 }
